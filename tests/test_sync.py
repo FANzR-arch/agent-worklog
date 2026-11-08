@@ -16,6 +16,47 @@ import sync_seedo as sync
 from activity import ActivityItem
 
 class SyncTests(unittest.TestCase):
+    def test_batches_obey_utf8_size_and_count_limits(self):
+        events = [{"event_id": str(i), "cwd": "中" * 1024} for i in range(200)]
+        batches = list(sync.event_batches(events))
+        self.assertGreater(len(batches), 2)
+        self.assertEqual([event for batch in batches for event in batch], events)
+        for batch in batches:
+            self.assertLessEqual(len(batch), 100)
+            self.assertLessEqual(len(json.dumps(batch, ensure_ascii=False).encode("utf-8")), 256 * 1024)
+        self.assertEqual(list(sync.event_batches([])), [])
+
+    def test_incremental_run_does_not_create_new_events_from_old_lines(self):
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        first = now - timedelta(hours=2, seconds=5)
+        items = [ActivityItem(first + timedelta(seconds=n), "activity", "codex", "stable", "D:/Synthetic", None) for n in range(0, 101, 10)]
+        seen = set()
+        batches = []
+
+        def stream(agent, since, include_history=False):
+            if agent != "codex":
+                return []
+            return items if include_history else [item for item in items if item.local_dt >= since]
+
+        def request(_, method, endpoint, body=None):
+            if method == "GET":
+                return {"agentlog_enabled": True, "agentlog_capture": "metadata"}
+            accepted = sum(event["event_id"] not in seen for event in body)
+            seen.update(event["event_id"] for event in body)
+            batches.append(accepted)
+            return {"accepted": accepted, "duplicates": len(body)-accepted, "skipped": 0, "rejected": []}
+
+        with tempfile.TemporaryDirectory() as directory:
+            discovery = Path(directory) / "discovery.json"
+            discovery.write_text("{}")
+            env = {"SEEDO_DISCOVERY_FILE": str(discovery), "SEEDO_SYNC_STATE_FILE": str(Path(directory) / "state.json")}
+            with patch.dict(os.environ, env), patch.object(sync, "iter_activity", side_effect=stream), patch.object(sync, "request", side_effect=request):
+                self.assertEqual(sync.main(["--quiet"]), 0)
+                first_batches = len(batches)
+                self.assertEqual(sync.main(["--quiet"]), 0)
+                self.assertEqual(batches[first_batches:], [0])
+
     def test_batches_duplicates_failure_disabled_and_state_commit(self):
         mode = {"status": 200, "enabled": True, "post_count": 0, "fail_batch": 0}
         seen = set()
@@ -47,7 +88,7 @@ class SyncTests(unittest.TestCase):
                 state = directory / "state.json"
                 items = [ActivityItem(datetime.now(timezone.utc), "prompt", "codex", "session-%s" % i, "D:/Synthetic", "not transmitted") for i in range(101)]
                 env = {"SEEDO_DISCOVERY_FILE": str(discovery), "SEEDO_SYNC_STATE_FILE": str(state)}
-                with patch.dict(os.environ, env), patch.object(sync, "iter_activity", side_effect=lambda agent, _: items if agent == "codex" else []), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with patch.dict(os.environ, env), patch.object(sync, "iter_activity", side_effect=lambda agent, _, **kwargs: items if agent == "codex" else []), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     mode["fail_batch"] = 2
                     self.assertEqual(sync.main(["--quiet"]), 1)
                     self.assertFalse(state.exists())

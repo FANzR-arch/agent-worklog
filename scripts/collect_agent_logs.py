@@ -7,7 +7,7 @@ agent-worklog · 跨-Agent 对话日志采集器（可移植 / 可分享）
 按 日 / 周 / 月 分桶，导出为 JSON + 可读 Markdown，供 Agent 写成工作记录表。
 
 设计原则（保证分享出去在别人机器上能跑）：
-  - 只用 ~ (家目录) 相对路径自动探测，不硬编码任何用户名/绝对路径
+  - 用家目录与标准环境变量自动探测，不硬编码任何用户名/绝对路径
   - 自动使用系统本地时区，不硬编码时区偏移
   - 只读本地日志文件，任何数据都不外传
   - 找不到某个 Agent 就跳过并报告，不报错
@@ -137,15 +137,27 @@ def _codex_fname_dt(path):
     m = re.search(r"(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})", os.path.basename(path))
     return parse_iso(f"{m.group(1)}T{m.group(2)}:{m.group(3)}:{m.group(4)}+00:00") if m else None
 
+def codex_log_files():
+    """Use one source directory for the ledger, discovery and activity stream."""
+    root = os.path.join(HOME, ".codex")
+    if not os.environ.get("AGENT_WORKLOG_HOME"):
+        root = os.environ.get("CODEX_HOME") or root
+    files = glob.glob(os.path.join(root, "sessions", "**", "*.jsonl"), recursive=True)
+    files += glob.glob(os.path.join(root, "archived_sessions", "**", "*.jsonl"), recursive=True)
+    return files
+
 def adapter_codex(since_dt=None):
-    files = glob.glob(os.path.join(HOME, ".codex", "sessions", "**", "*.jsonl"), recursive=True)
-    files += glob.glob(os.path.join(HOME, ".codex", "archived_sessions", "**", "*.jsonl"), recursive=True)
+    files = codex_log_files()
     cut = _cutoff(since_dt)
     for f in files:
         if cut is not None:
             fdt = _codex_fname_dt(f)
-            if fdt is not None and fdt < cut:      # 文件名日期早于窗口 → 整文件跳过
-                continue
+            if fdt is not None and fdt < cut:
+                try:
+                    if datetime.fromtimestamp(os.path.getmtime(f)).astimezone() < cut:
+                        continue
+                except OSError:
+                    pass
         sid = os.path.basename(f)[:40]; cwd = None
         try:
             for line in open(f, encoding="utf-8"):
@@ -170,7 +182,11 @@ def adapter_codex(since_dt=None):
                 elif isinstance(cont, list):
                     for b in cont:
                         if isinstance(b, dict) and b.get("text"):
-                            txt = b["text"]; break
+                            if txt is None:
+                                txt = b["text"]
+                            if clean_intent(b["text"]):
+                                txt = b["text"]
+                                break
                 yield dt, cwd, sid, txt
         except Exception:
             continue
@@ -208,7 +224,7 @@ def adapter_grok(since_dt=None):
 ADAPTERS = {"Claude": adapter_claude, "Codex": adapter_codex, "Grok": adapter_grok}
 
 def iter_activity(agent, since_dt=None):
-    """Additional timestamp stream used by Seedo without changing legacy adapters."""
+    """Timestamp stream for Seedo, independent of ledger output formatting."""
     from activity import iter_activity as stream
     yield from stream(agent, since_dt)
 
@@ -225,8 +241,7 @@ def _session_counts():
     """秒级：数会话文件数量，不解析内容。"""
     return {
         "Claude": len(glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))),
-        "Codex": len(glob.glob(os.path.join(HOME, ".codex", "sessions", "**", "*.jsonl"), recursive=True))
-                 + len(glob.glob(os.path.join(HOME, ".codex", "archived_sessions", "**", "*.jsonl"), recursive=True)),
+        "Codex": len(codex_log_files()),
         "Grok": len(glob.glob(os.path.join(HOME, ".grok", "sessions", "*", "*", "chat_history.jsonl"))),
     }
 

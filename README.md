@@ -88,7 +88,9 @@ python scripts/collect_agent_logs.py --list-agents
 支持 `--since-days N`（1–90）、`--full`、`--agents claude,codex,grok`、`--dry-run`、`--quiet`、`--json`。
 退出码 0 成功，2 表示 Seedo 未运行或未启用，可跳过，1 为其他错误。仅向本机发送时间、项目路径和可选的首句前 80 字。
 `AGENT_WORKLOG_HOME` 可覆盖日志家目录，`SEEDO_DISCOVERY_FILE` 可覆盖发现文件，`SEEDO_SYNC_STATE_FILE` 可覆盖同步状态文件，便于合成数据测试。
-新增活动扫描支持 `CODEX_HOME` 指定的 Codex 日志目录。测试指定 `AGENT_WORKLOG_HOME` 时，全部日志仅从合成家目录读取。
+台账采集、Agent 探测和活动扫描共用 `CODEX_HOME` 指定的 Codex 日志目录。测试指定 `AGENT_WORKLOG_HOME` 时，全部日志仅从合成家目录读取。
+增量同步会先依据完整会话历史还原心跳抽稀序列，再按增量窗口筛选发送事件，避免窗口移动改变事件 ID。
+请求同时按 100 个事件和 256KB UTF-8 内容限制分批，支持包含中文的长项目路径。
 原台账命令和输出保持兼容。台账交付后可运行同步并在数据来源中注明新增数量。
 
 - **会话数 ≠ 工作量**：Claude 的「轮次」含工具返回会偏高，汇总以会话数与内容为准。

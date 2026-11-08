@@ -27,5 +27,5 @@ def legacy_outputs(out, granularity):
     module = collector()
     module.datetime = FrozenDateTime
     args = ["collect_agent_logs.py", "--granularity", granularity, "--since", "30", "--out", str(out), "--csv"]
-    with open(os.devnull, "w") as sink, patch.object(sys, "argv", args), contextlib.redirect_stdout(sink):
+    with open(os.devnull, "w") as sink, patch.object(sys, "argv", args), patch.dict(os.environ, {"AGENT_WORKLOG_HOME": str(FIXTURE_HOME)}), contextlib.redirect_stdout(sink):
         module.main()

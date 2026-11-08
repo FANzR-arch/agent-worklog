@@ -18,16 +18,12 @@ def _texts(payload):
         return [part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str)]
     return []
 
-def iter_activity(agent, since_dt=None):
+def iter_activity(agent, since_dt=None, include_history=False):
     name = agent.lower()
     if name in ("claude", "claude-code"):
         files = glob.glob(os.path.join(logs.HOME, ".claude/projects/*/*.jsonl"))
     elif name == "codex":
-        codex_home = os.path.join(logs.HOME, ".codex")
-        if not os.environ.get("AGENT_WORKLOG_HOME"):
-            codex_home = os.environ.get("CODEX_HOME") or codex_home
-        files = glob.glob(os.path.join(codex_home, "sessions/**/*.jsonl"), recursive=True)
-        files += glob.glob(os.path.join(codex_home, "archived_sessions/**/*.jsonl"), recursive=True)
+        files = logs.codex_log_files()
     elif name == "grok":
         files = glob.glob(os.path.join(logs.HOME, ".grok/sessions/*/*/chat_history.jsonl"))
     else:
@@ -64,7 +60,7 @@ def iter_activity(agent, since_dt=None):
                             if match:
                                 cwd = match.group(1)
                         dt = logs.parse_iso(record.get("timestamp") or payload.get("timestamp"))
-                        if dt is None or (since_dt and dt < since_dt):
+                        if dt is None or (not include_history and since_dt and dt < since_dt):
                             continue
                         if name == "codex" and record.get("type") in ("session_meta", "turn_context"):
                             yield ActivityItem(dt, "session_start", name, session_id, cwd, None)
