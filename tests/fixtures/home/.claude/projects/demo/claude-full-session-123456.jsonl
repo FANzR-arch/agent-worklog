@@ -1,0 +1,4 @@
+{"type": "user", "timestamp": "2026-11-07T15:59:00Z", "cwd": "D:/Projects/Seedo", "message": {"content": "Build the agent settings page"}}
+{"type": "assistant", "timestamp": "2026-11-07T15:59:40Z", "cwd": "D:/Projects/Seedo", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "synthetic"}}]}}
+{"type": "user", "timestamp": "2026-11-07T16:00:10Z", "cwd": "D:/Projects/Seedo", "message": {"content": [{"type": "tool_result", "content": "synthetic output"}]}}
+{"type": "user", "timestamp": "2026-11-07T16:01:10Z", "cwd": "D:/Projects/Seedo", "message": {"content": "Use sk-abcdefghijklmnop12345 for a synthetic test"}}

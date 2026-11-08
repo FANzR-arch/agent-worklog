@@ -1,0 +1,2 @@
+{"type": "response_item", "timestamp": "2026-11-07T11:00:00Z", "payload": {"role": "user", "content": [{"text": "<environment_context><cwd>D:/Projects/Seedo</cwd></environment_context>"}]}}
+{"type": "response_item", "timestamp": "2026-11-07T11:01:00Z", "payload": {"role": "user", "content": [{"text": "Check the build result"}]}}

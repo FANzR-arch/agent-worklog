@@ -1,0 +1,4 @@
+{"type": "session_meta", "timestamp": "2026-11-07T10:00:00Z", "payload": {"cwd": "D:/Projects/Blog"}}
+{"type": "response_item", "timestamp": "2026-11-07T10:00:10Z", "payload": {"role": "user", "content": [{"type": "input_text", "text": "Write a project page"}]}}
+{"type": "response_item", "timestamp": "2026-11-07T10:00:20Z", "payload": {"role": "assistant", "content": [{"type": "output_text", "text": "Synthetic answer"}]}}
+{"type": "response_item", "timestamp": "2026-11-07T10:01:20Z", "payload": {"type": "function_call", "arguments": "synthetic"}}

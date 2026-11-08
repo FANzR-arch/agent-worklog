@@ -25,7 +25,7 @@ import argparse, glob, json, os, re, sys, urllib.parse
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 
-HOME = os.path.expanduser("~")
+HOME = os.environ.get("AGENT_WORKLOG_HOME") or os.path.expanduser("~")
 
 # ---------------------------------------------------------------- 时间工具（本地时区）
 def to_local(dt_utc_or_naive):
@@ -206,6 +206,11 @@ def adapter_grok(since_dt=None):
             continue
 
 ADAPTERS = {"Claude": adapter_claude, "Codex": adapter_codex, "Grok": adapter_grok}
+
+def iter_activity(agent, since_dt=None):
+    """Additional timestamp stream used by Seedo without changing legacy adapters."""
+    from activity import iter_activity as stream
+    yield from stream(agent, since_dt)
 
 # 仅检测、暂不解析的 Agent（报告用）
 DETECT_ONLY = {

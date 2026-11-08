@@ -41,11 +41,11 @@ python scripts/collect_agent_logs.py --list-agents
 
 ## 支持的数据源
 
-| Agent | 日志位置 | 状态 |
-|---|---|---|
-| Claude Code | `~/.claude/projects/*/*.jsonl` | ✅ |
-| Codex | `~/.codex/sessions/**`、`~/.codex/archived_sessions/**` | ✅ |
-| Grok | `~/.grok/sessions/<项目>/<会话>/chat_history.jsonl` | ✅ |
+| Agent | 日志位置 | 状态 | 能否计算时长 |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects/*/*.jsonl` | ✅ | ✅ 活动时间戳 |
+| Codex | `~/.codex/sessions/**`、`~/.codex/archived_sessions/**` | ✅ | ✅ 活动时间戳 |
+| Grok | `~/.grok/sessions/<项目>/<会话>/chat_history.jsonl` | ✅ | ❌ 只有会话开始时间 |
 | Gemini | `~/.gemini/antigravity/conversations/*.pb` | 🔍 仅检测（protobuf 二进制）|
 | Cursor | `~/.cursor` / workspaceStorage 的 SQLite | 🔍 仅检测 |
 | Qwen / Continue / Aider | 各自目录 | 🔍 仅检测 |
@@ -81,6 +81,14 @@ python scripts/collect_agent_logs.py --list-agents
 ---
 
 ## 局限
+
+### 同步到 Seedo
+
+在 Seedo 设置 → 本地 Agent 开启 Agent 工作记录，再运行 `python scripts/sync_seedo.py`。
+支持 `--since-days N`（1–90）、`--full`、`--agents claude,codex,grok`、`--dry-run`、`--quiet`、`--json`。
+退出码 0 成功，2 表示 Seedo 未运行或未启用，可跳过，1 为其他错误。仅向本机发送时间、项目路径和可选的首句前 80 字。
+`AGENT_WORKLOG_HOME` 可覆盖日志家目录，`SEEDO_DISCOVERY_FILE` 可覆盖发现文件，`SEEDO_SYNC_STATE_FILE` 可覆盖同步状态文件，便于合成数据测试。
+原台账命令和输出保持兼容。台账交付后可运行同步并在数据来源中注明新增数量。
 
 - **会话数 ≠ 工作量**：Claude 的「轮次」含工具返回会偏高，汇总以会话数与内容为准。
 - **日志保留窗口**：各 Agent 会轮换/清理旧会话，扫得到的上限 = 现存日志文件。

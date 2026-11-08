@@ -1,0 +1,40 @@
+{
+ "2026-11": {
+  "label": "2026-11",
+  "sources": {
+   "Claude": {
+    "sessions": 1,
+    "user_msgs": 3,
+    "projects": [
+     "Seedo"
+    ],
+    "intents": [
+     "Build the agent settings page",
+     "Use sk-abcdefghijklmnop12345 for a synthetic test"
+    ]
+   },
+   "Codex": {
+    "sessions": 2,
+    "user_msgs": 3,
+    "projects": [
+     "Blog",
+     "Seedo"
+    ],
+    "intents": [
+     "Write a project page",
+     "Check the build result"
+    ]
+   },
+   "Grok": {
+    "sessions": 1,
+    "user_msgs": 1,
+    "projects": [
+     "Blog"
+    ],
+    "intents": [
+     "Summarize the project"
+    ]
+   }
+  }
+ }
+}

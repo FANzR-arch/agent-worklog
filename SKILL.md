@@ -6,6 +6,7 @@ description: >-
   分工（2026-07-29）：日报/周报/复盘/台账类请求的**统一入口和意图识别层在 worklog-report**——
   它判定「交付报告 / 复盘台账 / 都要」后分流；本 skill 是台账产出方和扫描引擎（worklog-report
   的周报也会调用本 skill 附台账摘要）。用户直接点名 agent-worklog / 台账时可直接用本 skill。
+  也负责把 Agent 工作时间同步给 Seedo。
 ---
 
 # agent-worklog · 跨-Agent 工作记录生成器
@@ -71,6 +72,7 @@ python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|mon
 - 两个文件都写到 `<输出目录>/`；若用户的项目里有约定的工作日志目录（如 Obsidian vault 的 `工作日志/`），优先放那里。
 - 用 Markdown（frontmatter）；在 Obsidian vault 内则遵循 Obsidian Flavored Markdown。
 - 结尾附「数据来源与局限」：覆盖了哪些 Agent、哪些检测到但未纳入、会话数≠工作量、网页/App 版聊天本机无日志需手动补。
+- 台账产出后运行 `python "<skill目录>/scripts/sync_seedo.py" --quiet --json`。退出码 0 时在数据来源与局限注明同步事件数，退出码 2 静默跳过，其他错误说明同步失败，继续交付原台账。
 
 ### 6. 分享提醒（当用户说要把结果发给别人时）
 - **代码可分享**：skill 本身不含个人数据，随便拷。
@@ -84,3 +86,11 @@ python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|mon
 
 ## Read
 - 首次使用或需要扩展新 Agent、排查路径时，读 `README.md`。
+
+## 同步到 Seedo
+
+在 Seedo 设置 → 本地 Agent 打开 Agent 工作记录，然后运行 `python "<skill目录>/scripts/sync_seedo.py"`。
+支持 `--since-days 1..90`、`--full`（最多 90 天）、`--agents claude,codex,grok`、`--dry-run`、`--quiet`、`--json`。
+退出码 0 成功，2 表示 Seedo 未运行、未连接或未启用，可跳过，1 表示其他错误。
+只发送时间戳、项目路径和可选的会话第一句前 80 字，疑似密钥会脱敏。不发送完整对话、回复、工具参数或文件内容。
+Claude 与 Codex 有活动时间戳，Grok 只有会话起点，不能计算工作时长。会话数不等于工作量。
