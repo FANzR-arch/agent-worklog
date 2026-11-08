@@ -8,10 +8,13 @@ import collect_agent_logs as logs
 from activity import ActivityItem, iter_activity
 from sync_seedo import to_events, sanitize_title
 import json
+import os
+import tempfile
+from pathlib import Path
 
 class ActivityTests(unittest.TestCase):
     def test_stream_keeps_full_session_cwd_and_prompt_semantics(self):
-        with patch.object(logs, "HOME", str(FIXTURE_HOME)):
+        with patch.object(logs, "HOME", str(FIXTURE_HOME)), patch.dict(os.environ, {"AGENT_WORKLOG_HOME": str(FIXTURE_HOME)}):
             claude = list(iter_activity("claude"))
             self.assertEqual([item.kind for item in claude], ["prompt", "activity", "activity", "prompt"])
             self.assertEqual(claude[0].session_id, "claude-full-session-123456")
@@ -23,6 +26,20 @@ class ActivityTests(unittest.TestCase):
             grok = list(iter_activity("grok"))
             self.assertEqual(len(grok), 1)
             self.assertEqual(grok[0].kind, "session_start")
+
+    def test_codex_home_override_and_synthetic_home_priority(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "sessions/rollout-custom.jsonl"
+            source.parent.mkdir()
+            source.write_text(json.dumps({"timestamp": "2026-11-07T12:00:00Z", "type": "response_item", "payload": {"cwd": "D:/Custom", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>synthetic</environment_context>"}, {"type": "input_text", "text": "Check custom Codex home"}]}}), encoding="utf-8")
+            with patch.dict(os.environ, {"CODEX_HOME": str(root), "AGENT_WORKLOG_HOME": ""}):
+                items = list(iter_activity("codex"))
+                self.assertEqual(len(items), 1)
+                self.assertEqual(items[0].cwd, "D:/Custom")
+                self.assertEqual(items[0].kind, "prompt")
+            with patch.dict(os.environ, {"CODEX_HOME": str(root), "AGENT_WORKLOG_HOME": str(FIXTURE_HOME)}), patch.object(logs, "HOME", str(FIXTURE_HOME)):
+                self.assertFalse(any(item.cwd == "D:/Custom" for item in iter_activity("codex")))
 
     def test_thinning_deterministic_ids_metadata_and_redaction(self):
         now = datetime.now(timezone.utc)

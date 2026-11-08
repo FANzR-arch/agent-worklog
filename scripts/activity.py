@@ -10,21 +10,24 @@ import collect_agent_logs as logs
 
 ActivityItem = namedtuple("ActivityItem", "local_dt kind agent session_id cwd text")
 
-def _text(payload):
+def _texts(payload):
     content = payload.get("content")
     if isinstance(content, str):
-        return content
+        return [content]
     if isinstance(content, list):
-        return next((part.get("text") for part in content if isinstance(part, dict) and isinstance(part.get("text"), str)), None)
-    return None
+        return [part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str)]
+    return []
 
 def iter_activity(agent, since_dt=None):
     name = agent.lower()
     if name in ("claude", "claude-code"):
         files = glob.glob(os.path.join(logs.HOME, ".claude/projects/*/*.jsonl"))
     elif name == "codex":
-        files = glob.glob(os.path.join(logs.HOME, ".codex/sessions/**/*.jsonl"), recursive=True)
-        files += glob.glob(os.path.join(logs.HOME, ".codex/archived_sessions/**/*.jsonl"), recursive=True)
+        codex_home = os.path.join(logs.HOME, ".codex")
+        if not os.environ.get("AGENT_WORKLOG_HOME"):
+            codex_home = os.environ.get("CODEX_HOME") or codex_home
+        files = glob.glob(os.path.join(codex_home, "sessions/**/*.jsonl"), recursive=True)
+        files += glob.glob(os.path.join(codex_home, "archived_sessions/**/*.jsonl"), recursive=True)
     elif name == "grok":
         files = glob.glob(os.path.join(logs.HOME, ".grok/sessions/*/*/chat_history.jsonl"))
     else:
@@ -54,7 +57,8 @@ def iter_activity(agent, since_dt=None):
                         candidate = record.get("cwd") or payload.get("cwd")
                         if isinstance(candidate, str):
                             cwd = candidate
-                        content = _text(record.get("message", {})) if name in ("claude", "claude-code") else _text(payload)
+                        parts = _texts(record.get("message", {})) if name in ("claude", "claude-code") else _texts(payload)
+                        content = "\n".join(parts)
                         if content:
                             match = re.search(r"<cwd>(.*?)</cwd>", content, flags=re.S)
                             if match:
@@ -66,7 +70,12 @@ def iter_activity(agent, since_dt=None):
                             yield ActivityItem(dt, "session_start", name, session_id, cwd, None)
                             continue
                         is_user = record.get("type") == "user" if name in ("claude", "claude-code") else (payload.get("role") or record.get("role")) == "user"
-                        intent = logs.clean_intent(content) if is_user else None
+                        intent = None
+                        if is_user:
+                            for part in parts:
+                                intent = logs.clean_intent(part)
+                                if intent:
+                                    break
                         kind = "prompt" if intent else "activity"
                         yield ActivityItem(dt, kind, "claude-code" if name in ("claude", "claude-code") else name, session_id, cwd, intent)
                     except (ValueError, TypeError, AttributeError):

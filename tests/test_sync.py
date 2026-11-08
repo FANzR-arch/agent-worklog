@@ -65,7 +65,26 @@ class SyncTests(unittest.TestCase):
                     self.assertEqual(sync.main(["--quiet"]), 1)
                     mode["status"] = 403
                     self.assertEqual(sync.main(["--quiet"]), 2)
+                    with patch.object(sync, "request", side_effect=TimeoutError):
+                        self.assertEqual(sync.main(["--quiet"]), 1)
+                    self.assertEqual(state.read_bytes(), previous)
                     discovery.unlink()
                     self.assertEqual(sync.main(["--quiet"]), 2)
+        finally:
+            server.shutdown(); server.server_close(); thread.join()
+
+    def test_http_timeout_is_bounded(self):
+        import time
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_GET(self): time.sleep(0.2)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                token = Path(directory) / "token"; token.write_text("a" * 64)
+                discovery = {"base_url": "http://127.0.0.1:%s" % server.server_port, "token_file": str(token)}
+                with self.assertRaises(TimeoutError):
+                    sync.request(discovery, "GET", "/api/v1/status", timeout=0.02)
         finally:
             server.shutdown(); server.server_close(); thread.join()
