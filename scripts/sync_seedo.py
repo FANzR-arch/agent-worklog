@@ -14,15 +14,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from activity import iter_activity
 
-REDACTIONS = [
-    r"sk-[A-Za-z0-9_-]{16,}", r"ghp_[A-Za-z0-9]{20,}", r"github_pat_[A-Za-z0-9_]{20,}",
-    r"AKIA[0-9A-Z]{16}", r"xox[abpr]-[A-Za-z0-9-]{10,}",
-    r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", r"[A-Fa-f0-9]{32,}",
-]
+import collect_agent_logs as logs
+
 def sanitize_title(text):
-    for pattern in REDACTIONS:
-        text = re.sub(pattern, "[已隐藏]", text)
-    return text.replace("\r", " ").replace("\n", " ")[:80]
+    """标题与台账同一套脱敏：密钥、邮箱、路径里的电脑用户名。"""
+    return logs.redact_text(text).replace("\r", " ").replace("\n", " ")[:80]
 
 class Unavailable(Exception):
     pass

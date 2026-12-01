@@ -1,0 +1,6 @@
+{"sessionId": "00000000-0000-4000-8000-000000000001", "projectHash": "0000000000000000000000000000000000000000000000000000000000000000", "startTime": "2026-11-06T09:00:00.000Z", "lastUpdated": "2026-11-06T09:00:00.000Z", "kind": "main"}
+{"id": "m1", "timestamp": "2026-11-06T09:00:01.000Z", "type": "user", "content": [{"text": "Deploy with api_key=Abc123SecretValue and email jane.doe@example.com"}]}
+{"id": "m2", "timestamp": "2026-11-06T09:00:05.000Z", "type": "gemini", "content": "Synthetic answer"}
+{"$set": {"lastUpdated": "2026-11-06T09:00:06.000Z"}}
+{"id": "m3", "timestamp": "2026-11-06T09:01:00.000Z", "type": "user", "content": "Open C:\\Users\\jdoe\\Desktop\\notes.md and keep icon@2x.png"}
+{"id": "m3", "timestamp": "2026-11-06T09:01:00.000Z", "type": "user", "content": "Open C:\\Users\\jdoe\\Desktop\\notes.md and keep icon@2x.png"}

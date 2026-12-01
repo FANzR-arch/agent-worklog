@@ -1,4 +1,5 @@
-﻿period,label,source,sessions,user_msgs,projects
-2026-W45,2026-W45 (11-02~11-08),Claude,1,3,Seedo
-2026-W45,2026-W45 (11-02~11-08),Codex,2,3,Blog; Seedo
+﻿期间,时间段,Agent,会话数,提问数,项目
+2026-W45,2026-W45 (11-02~11-08),Claude Code,1,2,Seedo
+2026-W45,2026-W45 (11-02~11-08),Codex,2,2,Blog; Seedo
+2026-W45,2026-W45 (11-02~11-08),Gemini CLI,2,3,Blog
 2026-W45,2026-W45 (11-02~11-08),Grok,1,1,Blog

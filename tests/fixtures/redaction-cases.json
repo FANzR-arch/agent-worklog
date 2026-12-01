@@ -1,10 +1,10 @@
 [
-  ["hello sk-abcdefghijklmnop12345", "hello [已隐藏]"],
-  ["ghp_abcdefghijklmnopqrst123", "[已隐藏]"],
-  ["github_pat_abcdefghijklmnopqrst123", "[已隐藏]"],
-  ["AKIAABCDEFGHIJKLMNOP", "[已隐藏]"],
-  ["xoxb-abcdefghij12345", "[已隐藏]"],
-  ["eyJabcdefghijk.abcdefghijklmnop", "[已隐藏]"],
-  ["secret abcdef0123456789abcdef0123456789", "secret [已隐藏]"],
+  ["hello sk-abcdefghijklmnop12345", "hello [密钥已隐藏]"],
+  ["ghp_abcdefghijklmnopqrst123", "[密钥已隐藏]"],
+  ["github_pat_abcdefghijklmnopqrst123", "[密钥已隐藏]"],
+  ["AKIAABCDEFGHIJKLMNOP", "[密钥已隐藏]"],
+  ["xoxb-abcdefghij12345", "[密钥已隐藏]"],
+  ["eyJabcdefghijk.abcdefghijklmnop", "[密钥已隐藏]"],
+  ["secret abcdef0123456789abcdef0123456789", "secret [密钥已隐藏]"],
   ["中文\n普通标题", "中文 普通标题"]
 ]

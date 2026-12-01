@@ -53,7 +53,7 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(sum(event["event"] == "heartbeat" for event in events), 3)
         self.assertEqual(to_events(items), events)
         self.assertFalse(any("title" in event for event in to_events(items, "metadata")))
-        self.assertEqual(next(event["title"] for event in events if "title" in event), "[已隐藏]")
+        self.assertEqual(next(event["title"] for event in events if "title" in event), "[密钥已隐藏]")
         cases = json.loads((ROOT / "tests/fixtures/redaction-cases.json").read_text(encoding="utf-8"))
         for raw, expected in cases:
             self.assertEqual(sanitize_title(raw), expected)

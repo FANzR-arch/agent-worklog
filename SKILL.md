@@ -1,7 +1,7 @@
 ---
 name: agent-worklog
 description: >-
-  全量扫描本机各命令行 AI Agent（Claude Code、Codex、Grok）的对话记录，抽取真实工作意图，
+  全量扫描本机各命令行 AI Agent（Claude Code、Codex、Gemini CLI、Grok）的对话记录，抽取真实工作意图，
   按 日/周/月 汇总成一张多期工作台账（总览+明细），用于自己复盘。
   分工（2026-07-29）：日报/周报/复盘/台账类请求的**统一入口和意图识别层在 worklog-report**——
   它判定「交付报告 / 复盘台账 / 都要」后分流；本 skill 是台账产出方和扫描引擎（worklog-report
@@ -11,10 +11,11 @@ description: >-
 
 # agent-worklog · 跨-Agent 工作记录生成器
 
-把你散落在 **Claude Code / Codex / Grok** 里的对话记录，全量扫出来、去噪、按时间汇总成一张
+把你散落在 **Claude Code / Codex / Gemini CLI / Grok** 里的对话记录，全量扫出来、去噪、按时间汇总成一张
 **工作记录表**。回答的是「我（这天/这周/这月）到底做了什么」。
 
-- **数据只在本地**：只读各 Agent 的本地日志文件，任何内容都不外传。
+- **数据只在本地**：只读各 Agent 的本地日志文件，不联网，不改原始日志。
+- **默认脱敏**：输出里的密钥、邮箱、路径里的电脑用户名都会遮住（`--no-redact` 关闭）。
 - **可移植**：自动探测家目录下的日志位置 + 自动用系统本地时区，换台机器/换个人也能跑。
 - **可分享**：整个 skill 目录自包含，拷给别人即可用（见 `README.md`）。
 
@@ -24,8 +25,9 @@ description: >-
 |---|---|---|
 | Claude Code | `~/.claude/projects/*/*.jsonl` | ✅ 已支持 |
 | Codex | `~/.codex/sessions/**` + `archived_sessions/**` | ✅ 已支持 |
+| Gemini CLI | `~/.gemini/tmp/*/chats/session-*.jsonl`（旧版 `.json`） | ✅ 已支持 |
 | Grok | `~/.grok/sessions/*/*/chat_history.jsonl` | ✅ 已支持 |
-| Gemini / Cursor / Qwen / Continue / Aider | 各自目录 | 🔍 仅检测并报告（格式未支持，见 README 扩展说明）|
+| Antigravity / Cursor / Qwen / Continue / Aider | 各自目录 | 🔍 仅检测并报告（格式未支持，见 README 扩展说明）|
 
 ## Workflow
 
@@ -34,21 +36,23 @@ description: >-
 ### 1. 确认粒度与窗口
 从用户请求判断时间粒度，缺省则询问一次：
 - **日**（day）：默认近 7 天 —— 「日报」「今天/这几天做了什么」
-- **周**（week）：默认近 28 天（4 周）—— 「周报」「这周/上周」
-- **月**（month）：默认近 90 天（3 个月）—— 「月报」「这个月/这季度」
+- **周**（week）：默认本周 + 前 3 周（4 个自然周）—— 「周报」「这周/上周」
+- **月**（month）：默认本月 + 前 2 个月 —— 「月报」「这个月/这季度」
 
-用户可指定窗口（如「近 14 天」「最近两个月」），换算成 `--since <天数>`。
+用户可指定窗口（如「近 14 天」「最近两个月」），换算成 `--since <天数>`；用默认窗口时不写 `--since`。
 
 ### 2. 运行采集器（脚本负责扫描+去噪+分桶，不负责总结）
 ```bash
-python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|month> --since <天数> --out "<输出目录>"
+python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|month> [--since <天数>] --out "<输出目录>"
 ```
 可选参数：
 - `--project <关键词>`：用户只想看某个项目时加上（如「只看 Philthink 的周报」→ `--project philthink`）。
-- `--csv`：用户要 Excel/飞书表格时加上，额外导出 `worklog-summary.<粒度>.csv`。
+- `--no-csv`：不要汇总表时加上（默认导出 `worklog-summary.<粒度>.csv`，Excel/飞书可直接打开）。
+- `--no-redact`：只有用户明确要求看原文时才加；默认脱敏，报告里会写明已脱敏。
 - Windows 若中文报错，前面加 `PYTHONUTF8=1`（PowerShell：`$env:PYTHONUTF8=1;`）。
-- 输出：`<输出目录>/worklog-intents.<粒度>.md`（可读原料）+ 同名 `.json`。
-- 终端会打印 **Agent 探测报告**（各源会话数 + 检测到但未支持的 Agent）——把它如实转述给用户。
+- 输出三个文件：`<输出目录>/worklog-intents.<粒度>.md`（可读原料）、同名 `.json`、`worklog-summary.<粒度>.csv`（汇总表）。
+- 终端会打印每期一行的汇总表（会话、提问、主要项目）、各 Agent 合计和「暂不支持」的 Agent——把它如实转述给用户。
+  只想看本机有哪些 Agent 时用 `--list-agents`。
 
 ### 3. 读取原料
 读 `worklog-intents.<粒度>.md`。每个时间分组下，是按 Agent 分类、过滤掉系统噪音后的**真实用户意图**。
@@ -71,16 +75,17 @@ python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|mon
 ### 5. 输出与交付
 - 两个文件都写到 `<输出目录>/`；若用户的项目里有约定的工作日志目录（如 Obsidian vault 的 `工作日志/`），优先放那里。
 - 用 Markdown（frontmatter）；在 Obsidian vault 内则遵循 Obsidian Flavored Markdown。
-- 结尾附「数据来源与局限」：覆盖了哪些 Agent、哪些检测到但未纳入、会话数≠工作量、网页/App 版聊天本机无日志需手动补。
+- 结尾附「数据来源与局限」：覆盖了哪些 Agent、哪些检测到但未纳入、是否已脱敏、会话数≠工作量、网页/App 版聊天本机无日志需手动补。
 - 台账产出后运行 `python "<skill目录>/scripts/sync_seedo.py" --quiet --json`。退出码 0 时在数据来源与局限注明同步事件数，退出码 2 静默跳过，其他错误说明同步失败，继续交付原台账。
 
 ### 6. 分享提醒（当用户说要把结果发给别人时）
 - **代码可分享**：skill 本身不含个人数据，随便拷。
-- **报告需先审阅**：生成的工作记录含真实项目名、文件路径、业务信息——发出去前提醒用户自己过一遍，删敏感项。
+- **报告需先审阅**：原料默认已遮住密钥、邮箱和电脑用户名，但项目名、客户名、业务信息还在——发出去前提醒用户自己过一遍，删敏感项。
 
 ## 关键约束
 - 逐条日期已用系统本地时区精确过滤；不要自己再假设时区。
-- Claude 的「轮次」含工具返回会偏高，表里用**会话数**，不要把轮次当工作量。
+- 「提问数」只算用户真实输入（工具返回、系统注入、子 agent 提问不算）；会话数和提问数都不等于工作量。
+- 原料里的 `[密钥已隐藏]`、`[邮箱已隐藏]`、`[用户名]` 是脱敏占位，照样保留，不要猜原文；40 位完整提交哈希也会被遮成 `[密钥已隐藏]`，短哈希不受影响。
 - 找不到某个 Agent 是正常的（用户没装），跳过并说明，不要报错或编造。
 - 只做汇总，不改动任何 Agent 的原始日志。
 
@@ -92,5 +97,5 @@ python "<skill目录>/scripts/collect_agent_logs.py" --granularity <day|week|mon
 在 Seedo 设置 → 本地 Agent 打开 Agent 工作记录，然后运行 `python "<skill目录>/scripts/sync_seedo.py"`。
 支持 `--since-days 1..90`、`--full`（最多 90 天）、`--agents claude,codex,grok`、`--dry-run`、`--quiet`、`--json`。
 退出码 0 成功，2 表示 Seedo 未运行、未连接或未启用，可跳过，1 表示其他错误。
-只发送时间戳、项目路径和可选的会话第一句前 80 字，疑似密钥会脱敏。不发送完整对话、回复、工具参数或文件内容。
+只发送时间戳、项目路径和可选的会话第一句前 80 字，首句和台账用同一套脱敏（密钥、邮箱、用户名）。Gemini CLI 暂不参与同步。不发送完整对话、回复、工具参数或文件内容。
 Claude 与 Codex 有活动时间戳，Grok 只有会话起点，不能计算工作时长。会话数不等于工作量。

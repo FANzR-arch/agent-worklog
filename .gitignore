@@ -7,3 +7,6 @@ out/
 worklog-intents.*
 worklog-summary.*
 工作记录-*.md
+
+# 合成演示数据（tests/make_demo_home.py 生成）
+demo-home/

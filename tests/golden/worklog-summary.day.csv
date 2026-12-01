@@ -1,5 +1,7 @@
-﻿period,label,source,sessions,user_msgs,projects
-2026-11-08,2026-11-08,Claude,1,2,Seedo
-2026-11-07,2026-11-07,Claude,1,1,Seedo
-2026-11-07,2026-11-07,Codex,2,3,Blog; Seedo
+﻿期间,时间段,Agent,会话数,提问数,项目
+2026-11-08,2026-11-08,Claude Code,1,1,Seedo
+2026-11-07,2026-11-07,Claude Code,1,1,Seedo
+2026-11-07,2026-11-07,Codex,2,2,Blog; Seedo
 2026-11-07,2026-11-07,Grok,1,1,Blog
+2026-11-06,2026-11-06,Gemini CLI,1,2,Blog
+2026-11-05,2026-11-05,Gemini CLI,1,1,
