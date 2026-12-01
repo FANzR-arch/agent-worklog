@@ -7,16 +7,16 @@
 ## 2026-W45 (11-02~11-08)
 
 ### Claude Code — 1会话 / 2提问 / 项目: Seedo
-- Build the agent settings page
 - Use [密钥已隐藏] for a synthetic test
+- Build the agent settings page
 
 ### Codex — 2会话 / 2提问 / 项目: Blog, Seedo
-- Write a project page
 - Check the build result
+- Write a project page
 
 ### Gemini CLI — 2会话 / 3提问 / 项目: Blog
-- Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]
 - Open C:\Users\[用户名]\Desktop\notes.md and keep icon@2x.png
+- Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]
 - Plan the release notes for /home/[用户名]/site
 
 ### Grok — 1会话 / 1提问 / 项目: Blog

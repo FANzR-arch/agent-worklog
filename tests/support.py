@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_HOME = ROOT / "tests" / "fixtures" / "home"
+TEST_TZ = timezone(timedelta(hours=8))   # 固定时区：CI 在 UTC 机器上也得到同样的分桶
 
 class FrozenDateTime(datetime):
     @classmethod
@@ -21,6 +22,7 @@ def collector():
         spec = importlib.util.spec_from_file_location("collect_agent_logs", ROOT / "scripts/collect_agent_logs.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        module.LOCAL_TZ = TEST_TZ
         return module
 
 def legacy_outputs(out, granularity):

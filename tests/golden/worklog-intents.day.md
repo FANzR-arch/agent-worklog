@@ -15,8 +15,8 @@
 - Build the agent settings page
 
 ### Codex — 2会话 / 2提问 / 项目: Blog, Seedo
-- Write a project page
 - Check the build result
+- Write a project page
 
 ### Grok — 1会话 / 1提问 / 项目: Blog
 - Summarize the project
@@ -24,8 +24,8 @@
 ## 2026-11-06
 
 ### Gemini CLI — 1会话 / 2提问 / 项目: Blog
-- Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]
 - Open C:\Users\[用户名]\Desktop\notes.md and keep icon@2x.png
+- Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]
 
 ## 2026-11-05
 

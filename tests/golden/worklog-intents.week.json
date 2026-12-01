@@ -9,8 +9,8 @@
      "Seedo"
     ],
     "intents": [
-     "Build the agent settings page",
-     "Use [密钥已隐藏] for a synthetic test"
+     "Use [密钥已隐藏] for a synthetic test",
+     "Build the agent settings page"
     ]
    },
    "Codex": {
@@ -21,8 +21,8 @@
      "Seedo"
     ],
     "intents": [
-     "Write a project page",
-     "Check the build result"
+     "Check the build result",
+     "Write a project page"
     ]
    },
    "Gemini": {
@@ -32,8 +32,8 @@
      "Blog"
     ],
     "intents": [
-     "Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]",
      "Open C:\\Users\\[用户名]\\Desktop\\notes.md and keep icon@2x.png",
+     "Deploy with api_key=[密钥已隐藏] and email [邮箱已隐藏]",
      "Plan the release notes for /home/[用户名]/site"
     ]
    },

@@ -44,6 +44,7 @@ class RedactTextTests(unittest.TestCase):
             ("task-abcdefghijklmnopqrstuvwxyz stays", "task-abcdefghijklmnopqrstuvwxyz stays"),
             ("commit a1b2c3d is short", "commit a1b2c3d is short"),
             ("token 数量 128", "token 数量 128"),
+            ("token=super-secret-value，下一句", "token=" + S + "，下一句"),
         ])
 
     def test_emails(self):
@@ -64,6 +65,8 @@ class RedactTextTests(unittest.TestCase):
             ("/mnt/c/Users/dave/x", "/mnt/c/Users/" + U + "/x"),
             (r"C:\Users\Public\Documents", r"C:\Users\Public\Documents"),
             ("https://example.com/home/frank", "https://example.com/home/frank"),
+            (r"C:\Users\Alice Smith\project", "C:\\Users\\" + U + "\\project"),
+            ("cd /home/carol && ls /tmp", "cd /home/" + U + " && ls /tmp"),
         ])
 
     def test_known_user_with_space_and_claude_slug(self):
@@ -107,15 +110,15 @@ class AdapterTests(unittest.TestCase):
                 buckets = logs.collect("week", 30, 60)
         source = next(iter(buckets.values()))["src"]["Claude"]
         self.assertEqual(source["count"], 4)
-        self.assertEqual(source["intents"], ["Real prompt one", 'Why is "tool_use_id" missing here',
-                                             "Second block is the real prompt", "After the broken line"])
+        self.assertEqual(source["intents"], ["After the broken line", "Second block is the real prompt",
+                                             'Why is "tool_use_id" missing here', "Real prompt one"])
         self.assertEqual(source["projects"], {"Site"})
 
     def test_gemini_cli_json_and_jsonl(self):
         with patch.object(logs, "HOME", str(FIXTURE_HOME)):
             rows = list(logs.adapter_gemini())
             self.assertEqual(logs._session_counts()["Gemini"], 2)
-        texts = [logs.clean_intent(r[3]) for r in rows]
+        texts = [logs.clean_intent(r[3], redact=False) for r in rows]
         self.assertEqual(len(rows), 3)   # 重复 id 只算一次
         self.assertIn("Plan the release notes for /home/jdoe/site", texts)
         self.assertEqual({r[1] for r in rows}, {"D:/Projects/Blog", None})

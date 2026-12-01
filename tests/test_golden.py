@@ -9,4 +9,6 @@ class GoldenTests(unittest.TestCase):
             for granularity in ["day", "week", "month"]:
                 legacy_outputs(out, granularity)
             for expected in (ROOT / "tests/golden").iterdir():
-                self.assertEqual(expected.read_bytes(), (Path(out) / expected.name).read_bytes(), expected.name)
+                # 换行符不参与比较：CSV 固定 \r\n，git 在各系统检出的换行也不同
+                normalize = lambda data: data.replace(b"\r\n", b"\n")
+                self.assertEqual(normalize(expected.read_bytes()), normalize((Path(out) / expected.name).read_bytes()), expected.name)

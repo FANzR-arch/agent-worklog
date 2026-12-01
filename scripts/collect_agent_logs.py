@@ -27,13 +27,21 @@ from datetime import datetime, timezone, timedelta
 from collections import Counter, defaultdict
 
 HOME = os.environ.get("AGENT_WORKLOG_HOME") or os.path.expanduser("~")
+VERSION = "1.2.0"
+LOCAL_TZ = None   # None = 系统本地时区；测试里固定成某个时区
 
 # ---------------------------------------------------------------- 时间工具（本地时区）
 def to_local(dt_utc_or_naive):
     """把 aware(UTC) 或 naive 时间统一转成本地 aware 时间。"""
     if dt_utc_or_naive.tzinfo is None:
         dt_utc_or_naive = dt_utc_or_naive.replace(tzinfo=timezone.utc)
-    return dt_utc_or_naive.astimezone()  # 无参 = 系统本地时区
+    return dt_utc_or_naive.astimezone(LOCAL_TZ)
+
+def _now():
+    return datetime.now(timezone.utc).astimezone(LOCAL_TZ)
+
+def _from_ts(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).astimezone(LOCAL_TZ)
 
 def parse_iso(s):
     try:
@@ -43,7 +51,7 @@ def parse_iso(s):
 
 def parse_ms(ms):
     try:
-        return datetime.fromtimestamp(int(ms) / 1000).astimezone()
+        return _from_ts(int(ms) / 1000)
     except Exception:
         return None
 
@@ -66,7 +74,7 @@ BAD_PREFIX = ("<", "#", "base directory for this skill", "continue from where",
               "caveat:", "contents of", "the following", "you are ",
               "do you have an image", "use your image generation",
               "this session is being continued")
-def clean_intent(text, cap=200):
+def clean_intent(text, cap=200, redact=True):
     if not isinstance(text, str):
         return None
     t = text.split("<system-reminder>")[0].strip()
@@ -78,7 +86,9 @@ def clean_intent(text, cap=200):
     if t.startswith("[") and t.endswith("]") and len(t) < 60:
         return None
     t = " ".join(t.split())
-    return t[:cap] if len(t) >= 4 else None
+    if len(t) < 4:
+        return None
+    return (redact_text(t) if redact else t)[:cap]   # 先脱敏再截断，避免截断处留下半截密钥
 
 # ---------------------------------------------------------------- 脱敏（默认开启）
 SECRET_MASK, EMAIL_MASK, USER_MASK = "[密钥已隐藏]", "[邮箱已隐藏]", "[用户名]"
@@ -99,7 +109,7 @@ _SECRET_RES = [re.compile(p) for p in (
 _BEARER_RE = re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{16,}")
 _KV_RE = re.compile(r"""(?i)(\b(?:api[_-]?key|apikey|secret[_-]?key|client[_-]?secret|access[_-]?token"""
                     r"""|auth[_-]?token|refresh[_-]?token|token|password|passwd|pwd)\b["']?\s*[:=]\s*["']?)"""
-                    r"""([^\s"',;&]{6,})""")
+                    r"""([^\s"',;&，。；、）)\]}\u4e00-\u9fff]{6,})""")
 # 邮箱；icon@2x.png 这类图片文件名不算
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
                        r"\.(?!(?:png|jpe?g|gif|webp|svg|avif|ico|bmp|tiff?|mp4|mov|pdf)(?![A-Za-z0-9]))"
@@ -107,7 +117,8 @@ _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
 # 路径里的用户名：C:\Users\<名字>、C:/Users/<名字>、/Users/<名字>、/home/<名字>、/mnt/c/Users/<名字>
 _USERS_PREFIX = r"(?:[A-Za-z]:[\\/]+[Uu]sers[\\/]+|(?<![\w.])(?:/mnt/[a-z])?/(?:Users|home)/+)"
 _USER_PATH_RE = re.compile("(" + _USERS_PREFIX + ")" + "(?!" + re.escape(USER_MASK) + ")"
-                           + r"(?!(?:Public|Default|Shared)\b)" + r"""[^\\/\s"'<>|:*?`]+""")
+                           + r"(?!(?:Public|Default|Shared)\b)"
+                           + r"""(?:[^\\/\s"'<>|:*?`]+(?: [^\\/\s"'<>|:*?`]+){1,2}(?=[\\/])|[^\\/\s"'<>|:*?`]+)""")
 _HOME_DIR_RE = re.compile(r"^(?:(?:[A-Za-z]:)?[\\/]+[Uu]sers[\\/]+|(?:/mnt/[a-z])?/(?:Users|home)/+)[^\\/]+[\\/]*$|^/root/?$")
 
 def _known_user_names():
@@ -145,7 +156,11 @@ def redact_text(text, users=None):
 PROJECT_DENY = {"scratchpad", "tmp", "temp", "out", "dist", "build",
                 "node_modules", "agent-worklog"}
 def basename(p):
-    return os.path.basename(str(p).rstrip("\\/")) if p else None
+    """日志可能来自别的操作系统；Linux 上 os.path.basename 拆不开 Windows 路径，这里两种分隔符都认。"""
+    if not p:
+        return None
+    value = str(p).rstrip("\\/")
+    return re.split(r"[\\/]", value)[-1] if value else None
 
 def norm_project(p):
     b = basename(p)
@@ -174,7 +189,7 @@ def _older_than(path, cut):
     if cut is None:
         return False
     try:
-        return datetime.fromtimestamp(os.path.getmtime(path)).astimezone() < cut
+        return _from_ts(os.path.getmtime(path)) < cut
     except OSError:
         return False
 
@@ -214,7 +229,7 @@ def _first_text(content):
     """取第一段真实输入；前面是系统提示、环境信息时跳过它们。"""
     texts = _texts(content)
     for t in texts:
-        if clean_intent(t):
+        if clean_intent(t, redact=False):
             return t
     return texts[0] if texts else None
 
@@ -343,7 +358,7 @@ def adapter_gemini(since_dt=None):
 
 def _uuid7_ms(u):
     try:
-        return datetime.fromtimestamp(int(u.replace("-", "")[:12], 16) / 1000).astimezone()
+        return _from_ts(int(u.replace("-", "")[:12], 16) / 1000)
     except Exception:
         return None
 
@@ -357,7 +372,7 @@ def adapter_grok(since_dt=None):
         proj = urllib.parse.unquote(parts[-3]); uid = parts[-2]
         dt = _uuid7_ms(uid)
         if dt is None:
-            try: dt = datetime.fromtimestamp(os.path.getmtime(f)).astimezone()
+            try: dt = _from_ts(os.path.getmtime(f))
             except Exception: continue
         if cut is not None and dt < cut:           # 会话开始早于窗口 → 跳过
             continue
@@ -404,11 +419,12 @@ def detect():
 
 # ---------------------------------------------------------------- 采集主流程
 def _new_source():
-    return {"intents": [], "sessions": set(), "projects": set(), "count": 0, "project_counts": Counter()}
+    return {"intents": [], "_intent_times": {}, "sessions": set(), "projects": set(), "count": 0,
+            "project_counts": Counter()}
 
 def default_window(granularity, now=None):
     """不写 --since 时按自然周期对齐：近 7 天 / 本周 + 前 3 周 / 本月 + 前 2 个月，从第一天 0 点算起。"""
-    today = (now or datetime.now().astimezone()).replace(hour=0, minute=0, second=0, microsecond=0)
+    today = (now or _now()).replace(hour=0, minute=0, second=0, microsecond=0)
     if granularity == "day":
         start, desc = today - timedelta(days=6), "近 7 天"
     elif granularity == "week":
@@ -422,7 +438,7 @@ def default_window(granularity, now=None):
 
 def collect(granularity, since_days, max_intents, project_kw=None, redact=True, since_dt=None):
     """count = 真实提问数（工具返回、系统注入、子 agent 提问不算）。窗口：since_dt 优先，否则近 since_days 天。"""
-    since = since_dt or (datetime.now().astimezone() - timedelta(days=since_days))
+    since = since_dt or (_now() - timedelta(days=since_days))
     kw = project_kw.lower() if project_kw else None
     buckets = defaultdict(lambda: {"label": "", "src": defaultdict(_new_source)})
     for src, fn in ADAPTERS.items():
@@ -437,17 +453,29 @@ def collect(granularity, since_days, max_intents, project_kw=None, redact=True, 
             if sid: s["sessions"].add(sid)
             name = project_label(proj, redact)
             if name: s["projects"].add(name)
-            c = clean_intent(raw, cap=1000)       # 先脱敏再截断，避免截断处留下半截密钥
+            c = clean_intent(raw, redact=redact)
             if not c:
                 continue
-            if redact:
-                c = redact_text(c)
-            c = c[:200]
             s["count"] += 1
             if name: s["project_counts"][name] += 1
-            if c not in s["intents"] and len(s["intents"]) < max_intents:
-                s["intents"].append(c)
+            previous = s["_intent_times"].get(c)
+            if previous is None or dt > previous:
+                s["_intent_times"][c] = dt
+    # 每期每源保留最新 max_intents 条，新的在前
+    for b in buckets.values():
+        for s in b["src"].values():
+            rows = sorted(s.pop("_intent_times").items(), key=lambda item: item[1], reverse=True)
+            s["intents"] = [intent for intent, _ in rows[:max_intents]]
     return buckets
+
+def aggregate_totals(buckets):
+    """各源在整个窗口里的 (去重会话数, 提问数)；跨期的同一会话只算一次。"""
+    totals = defaultdict(lambda: [set(), 0])
+    for b in buckets.values():
+        for src, s in b["src"].items():
+            totals[src][0].update(s["sessions"])
+            totals[src][1] += s["count"]
+    return {src: (len(v[0]), v[1]) for src, v in totals.items()}
 
 def _active(s):
     return s is not None and bool(s["count"] or s["sessions"])
@@ -484,7 +512,7 @@ def to_md(buckets, granularity, redact=True):
     gl = {"day": "日", "week": "周", "month": "月"}[granularity]
     note = ("> 已脱敏：密钥、邮箱、路径里的电脑用户名已遮住（--no-redact 关闭）。" if redact
             else "> 未脱敏（--no-redact）：含原始内容，发给别人前先自己过一遍。")
-    lines = [f"# 工作意图原料（按{gl}，本地时区，{datetime.now().astimezone():%Y-%m-%d %H:%M} 生成）",
+    lines = [f"# 工作意图原料（按{gl}，本地时区，{_now():%Y-%m-%d %H:%M} 生成）",
              "", "> 供 Agent 据此写工作记录表。每条为过滤后的真实用户意图。", note, ""]
     for k in sorted(buckets, reverse=True):
         b = buckets[k]
@@ -532,13 +560,12 @@ def print_summary(buckets, granularity, window, redact, project_kw, detect_only,
     if project_kw:
         head += f" · 只看项目含「{project_kw}」"
     print(head)
-    rows, all_sessions, per_src = [], set(), defaultdict(lambda: [set(), 0])
+    rows, all_sessions = [], set()
     for k in sorted(buckets, reverse=True):
         b = buckets[k]; sessions, prompts, projects = set(), 0, Counter()
         for src, s in b["src"].items():
             ids = {(src, sid) for sid in s["sessions"]}
             sessions |= ids; prompts += s["count"]; projects.update(s["project_counts"])
-            per_src[src][0] |= ids; per_src[src][1] += s["count"]
         all_sessions |= sessions
         top = ", ".join(p for p, _ in projects.most_common(3)) or "—"
         rows.append((b["label"], str(len(sessions)), str(prompts), top))
@@ -558,8 +585,9 @@ def print_summary(buckets, granularity, window, redact, project_kw, detect_only,
             print(line(r))
         print(line(total))
         print()
-        agents = [(AGENT_NAMES[src], f"{len(per_src[src][0])} 会话", f"{per_src[src][1]} 提问")
-                  for src in ADAPTERS if src in per_src]
+        totals = aggregate_totals(buckets)
+        agents = [(AGENT_NAMES[src], f"{totals[src][0]} 会话", f"{totals[src][1]} 提问")
+                  for src in ADAPTERS if src in totals]
         aw = [max(_width(r[i]) for r in agents) for i in range(3)]
         for r in agents:
             print(f"  {_pad(r[0], aw[0])}  {_pad(r[1], aw[1], True)}  {_pad(r[2], aw[2], True)}")
@@ -573,6 +601,7 @@ def print_summary(buckets, granularity, window, redact, project_kw, detect_only,
 # ---------------------------------------------------------------- CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(description="跨-Agent 对话日志采集器")
+    ap.add_argument("--version", action="version", version=f"agent-worklog {VERSION}")
     ap.add_argument("--granularity", choices=["day", "week", "month"], default="day")
     ap.add_argument("--since", type=int, default=None,
                     help="回溯天数（不写时：day=近 7 天，week=本周+前 3 周，month=本月+前 2 个月）")
@@ -599,7 +628,7 @@ def main(argv=None):
 
     redact = not args.no_redact
     if args.since is not None:
-        since_dt, window = datetime.now().astimezone() - timedelta(days=args.since), f"近 {args.since} 天"
+        since_dt, window = _now() - timedelta(days=args.since), f"近 {args.since} 天"
     else:
         since_dt, window = default_window(args.granularity)
     buckets = collect(args.granularity, None, args.max_intents, project_kw=args.project, redact=redact, since_dt=since_dt)
