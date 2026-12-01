@@ -12,7 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # ubuntu-latest (26.04) no longer ships Python 3.9 builds; pin to keep the 3.9 floor tested.
+        os: [ubuntu-24.04, windows-latest]
         python-version: ["3.9", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
