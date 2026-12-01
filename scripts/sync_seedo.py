@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sys
 import tempfile
 import urllib.error
@@ -48,6 +49,9 @@ def request(discovery, method, endpoint, body=None, timeout=5):
         raise ValueError("Seedo 请求失败（HTTP %s）。" % error.code) from None
     except urllib.error.URLError:
         raise Unavailable("Seedo 未运行，请启动 Seedo 并打开 Agent 工作记录。") from None
+    except socket.timeout:
+        # Python 3.9 的读超时是 socket.timeout，3.10 起它才等于 TimeoutError；统一成 TimeoutError
+        raise TimeoutError("Seedo 请求超时。") from None
     if not value.get("ok"):
         raise ValueError("Seedo 返回错误。")
     return value["data"]
